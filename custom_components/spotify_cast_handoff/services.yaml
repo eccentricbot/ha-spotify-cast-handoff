@@ -1,0 +1,21 @@
+transfer:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: cast
+          domain: media_player
+    volume_level:
+      required: false
+      selector:
+        number:
+          min: 0
+          max: 1
+          step: 0.01
+          mode: slider
+    play:
+      required: false
+      default: true
+      selector:
+        boolean:

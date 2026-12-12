@@ -1,0 +1,4 @@
+pytest-homeassistant-custom-component==0.13.316
+PyChromecast==14.0.9
+spotifyaio==1.0.0
+ruff==0.14.0

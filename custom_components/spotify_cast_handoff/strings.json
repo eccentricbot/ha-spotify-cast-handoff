@@ -1,0 +1,45 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose Spotify account",
+        "description": "Select which connected Spotify account to move playback from. This uses the login of the built-in Spotify integration; no password is requested or stored.",
+        "data": {
+          "spotify_entry_id": "Spotify account"
+        }
+      }
+    },
+    "abort": {
+      "no_spotify": "Set up the built-in Spotify integration first. This integration reuses its secure login.",
+      "single_instance_allowed": "Already configured. Only a single configuration is possible."
+    }
+  },
+  "exceptions": {
+    "not_loaded": { "message": "Spotify Cast Handoff is not set up or not loaded." },
+    "spotify_entry_missing": { "message": "The Spotify integration this was set up with no longer exists. Remove and re-add Spotify Cast Handoff." },
+    "reauth_required": { "message": "The Spotify integration needs attention (not loaded or login expired). Re-authenticate it under Settings > Devices & services > Spotify." },
+    "cast_not_loaded": { "message": "The Google Cast integration is not loaded yet." },
+    "cannot_connect": { "message": "Could not reach Spotify. Check your internet connection and try again." },
+    "premium_required": { "message": "Spotify Premium is required to control playback." },
+    "forbidden": { "message": "Spotify refused the request: {message}" },
+    "spotify_error": { "message": "Spotify returned an error ({status}): {message}" },
+    "not_cast_entity": { "message": "{entity_id} is not a Google Cast media player." },
+    "speaker_unavailable": { "message": "{entity_id} is unavailable. Check that the speaker is powered on and online." },
+    "ambiguous_device": { "message": "Spotify lists {count} devices named \"{name}\". Rename one in the Google Home app so names are unique." },
+    "wake_failed": { "message": "Could not launch Spotify on \"{name}\". Open Spotify on that speaker once from your phone, then retry." },
+    "device_not_found": { "message": "\"{name}\" did not appear as a Spotify device. Open Spotify on that speaker once from your phone, then retry." },
+    "device_restricted": { "message": "Spotify does not allow remote control of \"{name}\"." },
+    "nothing_to_resume": { "message": "Nothing is playing on Spotify and there is no recent session to resume." }
+  },
+  "services": {
+    "transfer": {
+      "name": "Transfer Spotify playback",
+      "description": "Moves what is playing on Spotify (track, position, queue) to a Google Cast speaker or speaker group. If nothing is playing, resumes the last session.",
+      "fields": {
+        "entity_id": { "name": "Speaker", "description": "Google Cast speaker or speaker group." },
+        "volume_level": { "name": "Volume", "description": "Optional volume (0-1) to set on the speaker." },
+        "play": { "name": "Play", "description": "Start playing after the transfer. If off, playback is moved paused." }
+      }
+    }
+  }
+}
