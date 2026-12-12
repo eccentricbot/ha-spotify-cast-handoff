@@ -19,10 +19,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMocker,
 )
 
-from custom_components.spotify_cast_handoff.cast_wake import (
-    CastWakeError,
-    async_wake,
-)
+from custom_components.spotify_cast_handoff.cast_wake import CastWakeError
 from custom_components.spotify_cast_handoff.const import DOMAIN, SERVICE_TRANSFER
 
 from .conftest import (
@@ -31,6 +28,7 @@ from .conftest import (
     NEW_ACCESS_TOKEN,
     REFRESH_TOKEN,
     SpotifyMock,
+    desktop_token,
     device,
     spotify_error,
 )
@@ -305,35 +303,6 @@ async def test_wake_group(hass: HomeAssistant, setup_integration, spotify, add_c
     assert wake.await_args.args[1] == group
 
 
-async def test_async_wake_launches_spotify_app(hass: HomeAssistant) -> None:
-    """async_wake starts only the Spotify receiver app; sends no credentials."""
-    chromecast = MagicMock()
-    entity = MagicMock(_chromecast=chromecast)
-    hass.data["media_player"] = MagicMock(get_entity=MagicMock(return_value=entity))
-    await async_wake(hass, "media_player.kitchen")
-    chromecast.start_app.assert_called_once_with("CC32E753", timeout=10)
-
-
-async def test_async_wake_busy_or_error(hass: HomeAssistant) -> None:
-    """Launch exceptions (e.g. speaker busy / timeout) → CastWakeError."""
-    chromecast = MagicMock()
-    chromecast.start_app.side_effect = TimeoutError
-    hass.data["media_player"] = MagicMock(
-        get_entity=MagicMock(return_value=MagicMock(_chromecast=chromecast))
-    )
-    with pytest.raises(CastWakeError):
-        await async_wake(hass, "media_player.kitchen")
-
-
-async def test_async_wake_not_connected(hass: HomeAssistant) -> None:
-    """No chromecast connection → CastWakeError."""
-    hass.data["media_player"] = MagicMock(
-        get_entity=MagicMock(return_value=MagicMock(_chromecast=None))
-    )
-    with pytest.raises(CastWakeError):
-        await async_wake(hass, "media_player.kitchen")
-
-
 # ---------------------------------------------------------------- API robustness
 
 
@@ -443,8 +412,10 @@ async def test_expired_token_refreshed_and_written_back(
     assert oauth_impl.refresh_calls == 1
     assert spotify_entry.data["token"]["access_token"] == NEW_ACCESS_TOKEN
     assert aioclient_mock.mock_calls[-1][3]["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
-    # Nothing token-like is stored in our own entry.
-    assert set(setup_integration.data) == {"spotify_entry_id"}
+    # The core integration's token is never copied into our entry.
+    assert set(setup_integration.data) == {"spotify_entry_id", "desktop_token"}
+    assert ACCESS_TOKEN not in str(setup_integration.data)
+    assert NEW_ACCESS_TOKEN not in str(setup_integration.data)
 
 
 async def test_refresh_invalid_grant(
@@ -504,7 +475,10 @@ async def test_uses_selected_spotify_entry(
     other.mock_state(hass, ConfigEntryState.LOADED)
     other.runtime_data = MagicMock()  # would explode if used
     hass.config.components.update({"cast", "spotify"})
-    entry = MockConfigEntry(domain=DOMAIN, data={"spotify_entry_id": spotify_entry.entry_id})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"spotify_entry_id": spotify_entry.entry_id, "desktop_token": desktop_token()},
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     spotify.devices([device("Kitchen speaker")])
@@ -562,7 +536,7 @@ async def test_concurrent_calls_serialized(
     in_wake = 0
     max_in_wake = 0
 
-    async def _slow_wake(hass_, entity_id):
+    async def _slow_wake(hass_, entity_id, _get_token):
         nonlocal in_wake, max_in_wake
         in_wake += 1
         max_in_wake = max(max_in_wake, in_wake)

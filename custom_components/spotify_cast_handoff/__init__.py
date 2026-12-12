@@ -9,7 +9,11 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
@@ -17,10 +21,12 @@ from .const import (
     ATTR_PLAY,
     ATTR_VOLUME_LEVEL,
     CAST_DOMAIN,
+    CONF_DESKTOP_TOKEN,
     CONF_SPOTIFY_ENTRY_ID,
     DOMAIN,
     SERVICE_TRANSFER,
 )
+from .desktop_auth import DesktopTokenManager
 from .handoff import async_handoff
 from .spotify_api import SpotifyApi
 
@@ -39,6 +45,7 @@ TRANSFER_SCHEMA = vol.Schema(
 class HandoffRuntime:
     """Runtime data for the config entry."""
 
+    desktop: DesktopTokenManager
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -70,7 +77,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_handoff(
             hass,
             api,
-            entry.runtime_data.lock,
+            entry,
             call.data[ATTR_ENTITY_ID],
             call.data.get(ATTR_VOLUME_LEVEL),
             call.data[ATTR_PLAY],
@@ -88,7 +95,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: HandoffConfigEntry) -> b
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN, translation_key="spotify_entry_missing"
         )
-    entry.runtime_data = HandoffRuntime()
+    if not entry.data.get(CONF_DESKTOP_TOKEN):
+        # Entries from 0.1.x have no desktop sign-in yet; ask the user for it.
+        raise ConfigEntryAuthFailed(
+            translation_domain=DOMAIN, translation_key="desktop_reauth_required"
+        )
+    entry.runtime_data = HandoffRuntime(desktop=DesktopTokenManager(hass, entry))
     return True
 
 

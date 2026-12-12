@@ -30,6 +30,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 from yarl import URL
 
 from custom_components.spotify_cast_handoff.const import (
+    CONF_DESKTOP_TOKEN,
     CONF_SPOTIFY_ENTRY_ID,
     DOMAIN,
     SPOTIFY_API_BASE,
@@ -38,6 +39,19 @@ from custom_components.spotify_cast_handoff.const import (
 ACCESS_TOKEN = "AT-secret-access-123"
 REFRESH_TOKEN = "RT-secret-refresh-456"
 NEW_ACCESS_TOKEN = "AT-secret-new-789"
+DESKTOP_ACCESS = "DT-secret-desktop-access"
+DESKTOP_REFRESH = "DR-secret-desktop-refresh"
+
+
+def desktop_token(expires_in: float = 3600) -> dict[str, Any]:
+    """A stored desktop sign-in token."""
+    return {
+        "access_token": DESKTOP_ACCESS,
+        "refresh_token": DESKTOP_REFRESH,
+        "token_type": "Bearer",
+        "scope": "streaming app-remote-control user-read-playback-state",
+        "expires_at": time.time() + expires_in,
+    }
 
 
 @pytest.fixture(autouse=True)
@@ -180,7 +194,13 @@ async def setup_integration(
 ) -> MockConfigEntry:
     """Set up this integration (dependencies are pre-marked as loaded)."""
     hass.config.components.update({"cast", "spotify"})
-    entry = MockConfigEntry(domain=DOMAIN, data={CONF_SPOTIFY_ENTRY_ID: spotify_entry.entry_id})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_SPOTIFY_ENTRY_ID: spotify_entry.entry_id,
+            CONF_DESKTOP_TOKEN: desktop_token(),
+        },
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()

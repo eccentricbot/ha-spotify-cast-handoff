@@ -3,16 +3,35 @@
     "step": {
       "user": {
         "title": "Choose Spotify account",
-        "description": "Select which connected Spotify account to move playback from. This uses the login of the built-in Spotify integration; no password is requested or stored.",
+        "description": "Select which connected Spotify account to move playback from. This reuses the login of the built-in Spotify integration; no password is requested or stored.",
         "data": {
           "spotify_entry_id": "Spotify account"
+        }
+      },
+      "desktop": {
+        "title": "Sign in to let Home Assistant wake your speakers",
+        "description": "Spotify only lets its own desktop app sign Google speakers into your account, so this step signs in as that app. You sign in on Spotify's own page; no password is stored here, only a sign-in token limited to playback. This method is unofficial and may stop working if Spotify changes it.\n\n1. Open this link and sign in to Spotify: [Sign in to Spotify]({url})\n2. Your browser will then go to an address starting with `http://127.0.0.1:8080/login` that **fails to load. That is expected.**\n3. Copy that full address from the browser's address bar and paste it below.",
+        "data": {
+          "pasted_url": "Address from your browser"
+        },
+        "data_description": {
+          "pasted_url": "The full address beginning with http://127.0.0.1:8080/login?code=…"
         }
       }
     },
     "abort": {
       "no_spotify": "Set up the built-in Spotify integration first. This integration reuses its secure login.",
-      "single_instance_allowed": "Already configured. Only a single configuration is possible."
-    }
+      "single_instance_allowed": "Already configured. Only a single configuration is possible.",
+      "reauth_successful": "Signed in again successfully."
+    },
+    "error": {
+      "invalid_url": "That doesn't look like the right address. Paste the full address beginning with http://127.0.0.1:8080/login?code=",
+      "state_mismatch": "That address is from a different sign-in attempt. Use the new link above and paste the address it leads to.",
+      "access_denied": "Sign-in was cancelled on Spotify's page. Open the link and approve access to continue.",
+      "code_rejected": "Spotify rejected that sign-in (codes work once and expire quickly). Use the new link above and try again.",
+      "cannot_connect": "Could not reach Spotify. Check your internet connection and try again."
+    },
+    "flow_title": "{name}"
   },
   "exceptions": {
     "not_loaded": {
@@ -49,7 +68,7 @@
       "message": "Spotify lists {count} devices named \"{name}\". Rename one in the Google Home app so names are unique."
     },
     "wake_failed": {
-      "message": "Could not launch Spotify on \"{name}\". Open Spotify on that speaker once from your phone, then retry."
+      "message": "Could not sign \"{name}\" into Spotify ({reason}). Check the speaker is on, then retry."
     },
     "device_not_found": {
       "message": "\"{name}\" did not appear as a Spotify device. Spotify currently lists: {seen}. If the speaker is listed under a different name, rename it in the Google Home app to match; otherwise play to it once from the Spotify app on your phone, then retry."
@@ -59,6 +78,9 @@
     },
     "nothing_to_resume": {
       "message": "Nothing is playing on Spotify and there is no recent session to resume."
+    },
+    "desktop_reauth_required": {
+      "message": "The Spotify sign-in used to wake speakers has expired or was revoked. Open Settings > Devices & services > Spotify Cast Handoff and sign in again."
     }
   },
   "services": {
