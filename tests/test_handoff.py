@@ -272,9 +272,21 @@ async def test_device_id_changes_during_wake(
 async def test_wake_timeout(hass: HomeAssistant, setup_integration, spotify, kitchen) -> None:
     """Never appears → device_not_found with retry guidance."""
     spotify.devices([])
+    spotify.devices([device("Phone", "phone"), device("Living Room speaker", "lr")])
     with patch(WAKE, AsyncMock()):
-        await _expect(hass, kitchen, "device_not_found")
+        err = await _expect(hass, kitchen, "device_not_found")
     assert _put_bodies(spotify) == []
+    # The error lists what Spotify saw, so name mismatches are diagnosable.
+    assert err.translation_placeholders["seen"] == '"Phone", "Living Room speaker"'
+
+
+async def test_wake_timeout_no_devices(
+    hass: HomeAssistant, setup_integration, spotify, kitchen
+) -> None:
+    """Empty device list is reported explicitly."""
+    with patch(WAKE, AsyncMock()):
+        err = await _expect(hass, kitchen, "device_not_found")
+    assert err.translation_placeholders["seen"] == "no devices"
 
 
 async def test_wake_launch_fails(hass: HomeAssistant, setup_integration, spotify, kitchen) -> None:

@@ -71,14 +71,25 @@ def resolve_cast_name(hass: HomeAssistant, entity_id: str) -> str:
     return reg_entry.original_name or state.name
 
 
+def _seen(devices: list[dict[str, Any]]) -> str:
+    """Names of the devices Spotify listed, for error messages."""
+    return ", ".join(f'"{d.get("name", "?")}"' for d in devices) or "no devices"
+
+
 async def _find_or_wake(
     hass: HomeAssistant, api: SpotifyApi, entity_id: str, name: str
 ) -> dict[str, Any]:
-    device = match_device(await api.get_devices(), name)
+    devices = await api.get_devices()
+    device = match_device(devices, name)
     if device is not None:
         return device
 
-    LOGGER.debug("%s not visible to Spotify; launching Spotify on it", entity_id)
+    LOGGER.debug(
+        "%s (%s) not in Spotify's device list (%s); launching Spotify on it",
+        entity_id,
+        name,
+        _seen(devices),
+    )
     try:
         await async_wake(hass, entity_id)
     except CastWakeError as err:
@@ -88,10 +99,11 @@ async def _find_or_wake(
     while time.monotonic() < deadline:
         await asyncio.sleep(WAKE_POLL_INTERVAL)
         # Re-list every time: device ids can change while the speaker registers.
-        device = match_device(await api.get_devices(), name)
+        devices = await api.get_devices()
+        device = match_device(devices, name)
         if device is not None:
             return device
-    raise _err("device_not_found", name=name)
+    raise _err("device_not_found", name=name, seen=_seen(devices))
 
 
 async def _set_volume(hass: HomeAssistant, entity_id: str, level: float) -> None:
@@ -157,9 +169,10 @@ async def _async_handoff_locked(
         if err.status != 404:
             raise
         # The device may have vanished/re-registered between listing and transfer.
-        device = match_device(await api.get_devices(), name)
+        devices = await api.get_devices()
+        device = match_device(devices, name)
         if device is None:
-            raise _err("device_not_found", name=name) from err
+            raise _err("device_not_found", name=name, seen=_seen(devices)) from err
         try:
             await api.transfer(str(device["id"]), play)
         except SpotifyApiError as err2:
